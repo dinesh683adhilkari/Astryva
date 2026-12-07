@@ -1,0 +1,20 @@
+[project]
+name = "astryva-astro"
+version = "0.1.0"
+description = "Astryva astrology calculation service (sidereal/Vedic)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.165.2",
+  "uvicorn==0.56.0",
+  "skyfield==1.55",
+  "numpy==2.5.5",
+  "pydantic==2.14.4",
+  "tzdata",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "httpx==0.29.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
