@@ -8,13 +8,28 @@ the AI only explains calculated data. Read `PROJECT_STATUS.md` first in every se
   **Next 16 differs from older versions**: read `apps/web/node_modules/next/dist/docs/` before
   using an API. Middleware is `proxy.ts`; `cookies()`/`headers()`/`params` are async.
 - `services/astro` — Python FastAPI calculation service (Skyfield + JPL DE440s, MIT/public domain).
-- `supabase/migrations` — SQL migrations (Phase 4+).
+- `supabase/migrations` — SQL migrations (additive only); `supabase/rollbacks` — destructive
+  down-scripts, never run without owner approval. Apply/verify steps: `supabase/README.md`.
 - `docs/` — architecture, decisions, roadmap. `docs/DECISION_LOG.md` records every major choice.
 
 ## Commands
 - Engine tests: `cd services/astro && .venv/Scripts/python -m pytest -q`
 - Engine dev server: `cd services/astro && .venv/Scripts/python -m uvicorn astro_engine.api:app --port 8765`
 - Web: `cd apps/web && npm run typecheck && npm run lint && npm test && npm run build`
+  (`npm test` includes the local PGlite migration/RLS suite, `npm run test:db`)
+- Live Supabase tests (opt-in, creates+deletes 2 throwaway users): `RUN_SUPABASE_LIVE_TESTS=1 npm run test:live`
+
+## Backend structure (apps/web)
+- `src/lib/env.ts` validated config · `src/lib/errors.ts` ServiceError + DB error mapping
+- `src/lib/supabase/{client,server,admin,proxy}.ts` — the ONLY places Supabase clients are made.
+  `server.ts` = user-scoped (RLS). `admin.ts` = secret key, bypasses RLS: use only for
+  server-only writes (engine charts, assistant messages, usage, subscriptions, admin) AFTER the
+  user is verified. Never for ordinary user reads/writes.
+- `src/proxy.ts` refreshes sessions (`getClaims()`); authorization is re-checked in
+  `src/server/auth.ts` (`requireUser`) — never trust `getSession()` or client-sent user ids.
+- `src/lib/validation` Zod schemas (no `.default()` in patch schemas — Zod 4 `.partial()` keeps defaults).
+- `src/server/services/*` business logic; UI components never query the database directly.
+- `src/lib/db/types.ts` must match the migrations (regenerate with the CLI once linked).
 
 ## Non-negotiable rules
 1. Never fabricate astrological calculations, planetary positions, testimonials, user counts or prices.

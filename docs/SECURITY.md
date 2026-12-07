@@ -9,6 +9,15 @@
   does not appear in rendered HTML.
 - `.env*` files git-ignored; `.env.example` holds names only.
 
+- Database (see docs/DATABASE_DESIGN.md): RLS on all 8 tables with `(select auth.uid())`;
+  default Supabase grants revoked and narrowed per verb/column; `anon` has no table access;
+  composite owner FKs; server-only writes for charts, assistant messages, subscriptions, usage;
+  SECURITY DEFINER functions only in the unexposed `private` schema with `search_path = ''`.
+  Verified locally (PGlite); live verification pending.
+- Sessions: `@supabase/ssr` cookies refreshed in `proxy.ts` via `getClaims()`; `requireUser()`
+  re-verifies on the server. Secret key read only in `src/lib/supabase/admin.ts` (server-only);
+  config validation refuses a secret key in a public variable and vice versa.
+
 ## Planned (by phase)
 - Supabase Auth with SSR cookies (httpOnly, Secure, SameSite=Lax); `proxy.ts` for optimistic
   redirects only — authorization re-checked in every Server Action / Route Handler.

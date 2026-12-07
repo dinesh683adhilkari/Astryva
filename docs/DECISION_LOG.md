@@ -42,3 +42,23 @@ Instrument Sans (UI), JetBrains Mono (numeric data). **Accepted.**
 ### D-007 · 2026-12-07 · AI provider abstraction
 Provider-neutral adapter interface; first adapter Anthropic Claude (structured output + tool use),
 OpenAI/Gemini adapters behind the same interface. Model IDs are configuration, not code. **Proposed.**
+
+### D-008 · 2026-12-07 · Integrity-critical tables are server-write-only
+`saved_charts`, assistant/tool `ai_messages`, `subscriptions` and `user_usage` cannot be written
+by users even for their own rows. Reason: charts must be engine output only (the AI treats them
+as fact); users must not forge AI replies, grant plans or reset limits. Writes use the secret-key
+admin client only after `requireUser()` and an RLS-scoped ownership check; composite FKs
+`(parent_id, user_id)` stop cross-user links even in server code. Everything else (profiles,
+preferences, birth profiles, conversations, user turns) goes through RLS with the user's session.
+**Accepted.**
+
+### D-009 · 2026-12-07 · Local SQL/RLS testing with PGlite
+`@electric-sql/pglite` (Apache-2.0, dev-only) runs the real migration files
+against embedded Postgres with Supabase's roles, `auth.users` and `auth.uid()` emulated, so RLS
+and constraints are tested in CI without Docker or credentials. It does not replace the live
+Supabase suite, which remains required before the milestone is considered verified. **Accepted.**
+
+### D-010 · 2026-12-07 · Session verification with getClaims()
+Per current Supabase guidance: `proxy.ts` refreshes sessions via `auth.getClaims()`; server code
+re-verifies with `getClaims()` in `requireUser()`; `getSession()` is never trusted server-side.
+Env names follow the new API keys: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`. **Accepted.**

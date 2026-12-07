@@ -80,6 +80,79 @@ async function post<T>(path: string, body: unknown, schema: z.ZodType<T>, timeou
   return parsed.data;
 }
 
+// ---- birth chart -------------------------------------------------------------------------
+
+export const ChartCalculationSchema = z.object({
+  ayanamsa: z.string(),
+  node_type: z.string(),
+  house_system: z.string(),
+});
+
+/**
+ * Validates the parts of /v1/chart the app depends on; the full engine payload is kept
+ * (passthrough) and stored verbatim so nothing calculated is lost or altered.
+ */
+export const BirthChartSchema = z.looseObject({
+  ascendant: z.looseObject({ longitude: z.number().min(0).max(360), sign: z.enum(SIGNS) }),
+  planets: z.array(PlanetSchema.loose()).length(9),
+  houses: z.array(z.looseObject({ house: z.number().int().min(1).max(12), sign: z.enum(SIGNS) })).length(12),
+  calculation: z.looseObject({
+    engine: z.string(),
+    engine_version: z.string().min(1).max(32),
+    ephemeris: z.string(),
+    zodiac: z.literal("sidereal"),
+    settings: ChartCalculationSchema,
+    settings_fingerprint: z.string().min(8).max(64),
+  }),
+  birth_time: z.looseObject({ utc: z.string(), utc_offset_minutes: z.number().int(), timezone: z.string() }),
+});
+export type BirthChart = z.infer<typeof BirthChartSchema>;
+
+export type BirthChartRequest = {
+  date: string; // YYYY-MM-DD (local civil date)
+  time: string; // HH:MM[:SS] (local civil time)
+  timezone: string; // IANA
+  latitude: number;
+  longitude: number;
+  fold?: 0 | 1 | null;
+  settings: z.infer<typeof ChartCalculationSchema>;
+};
+
+export function calculateBirthChart(req: BirthChartRequest): Promise<BirthChart> {
+  return post(
+    "/v1/chart",
+    {
+      date: req.date,
+      time: req.time,
+      timezone: req.timezone,
+      latitude: req.latitude,
+      longitude: req.longitude,
+      ...(req.fold != null ? { fold: req.fold } : {}),
+      settings: req.settings,
+    },
+    BirthChartSchema,
+    15000,
+  );
+}
+
+const EngineInfoSchema = z.object({ status: z.literal("ok"), engine: z.string(), version: z.string(), ephemeris: z.string() });
+export type EngineInfo = z.infer<typeof EngineInfoSchema>;
+
+/** Engine identity/version (used as part of the chart cache key). */
+export async function getEngineInfo(): Promise<EngineInfo> {
+  const { url } = config();
+  let res: Response;
+  try {
+    res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(5000), cache: "no-store" });
+  } catch (err) {
+    throw new AstroServiceError("unavailable", "Calculation service unreachable", String(err));
+  }
+  if (!res.ok) throw new AstroServiceError("unavailable", `Calculation service error ${res.status}`);
+  const parsed = EngineInfoSchema.safeParse(await res.json());
+  if (!parsed.success) throw new AstroServiceError("bad_response", "Unexpected health response", parsed.error.issues);
+  return parsed.data;
+}
+
 /** Current sidereal positions of the nine grahas (geocentric; location only affects metadata). */
 export function getTransits(instant?: Date): Promise<Transits> {
   return post(

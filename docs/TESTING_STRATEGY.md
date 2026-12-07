@@ -4,7 +4,9 @@
 |---|---|---|
 | Engine unit + reference | pytest (`services/astro/tests`) | 47 tests passing |
 | Engine HTTP | FastAPI TestClient | included above (auth, 422s, shapes) |
-| Web unit | Vitest (`apps/web/src/**/*.test.ts`) | 5 tests (astro client) passing |
+| Web unit | Vitest (`apps/web/src/**/*.test.ts`) | 39 passing (env, validation, errors, proxy, astro client, chart service) |
+| DB local | Vitest + PGlite (`npm run test:db`): real migrations, emulated Supabase roles/auth | 28 passing (constraints, RLS isolation, forged ids, server-only writes, cascade) |
+| DB live | Vitest against Supabase (`RUN_SUPABASE_LIVE_TESTS=1 npm run test:live`) | 11 written; **not yet run** (credentials pending) |
 | Typecheck / lint | `next typegen && tsc`, ESLint | clean |
 | Build | `next build` | passes |
 | E2E | Playwright | from Phase 4 (registration → chart → AI → report → payment) |
