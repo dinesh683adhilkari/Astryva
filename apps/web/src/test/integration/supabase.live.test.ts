@@ -32,6 +32,9 @@ const enabled =
 
 type TestUser = { id: string; db: Db };
 
+/** Postgres insufficient_privilege: returned for revoked grants and RLS WITH CHECK failures. */
+const DENIED = "42501";
+
 async function code(p: Promise<unknown>) {
   try {
     await p;
@@ -99,8 +102,11 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
   it("connects, and the anonymous role cannot read private tables", async () => {
     const { error } = await admin.from("user_profiles").select("id", { head: true, count: "exact" });
     expect(error).toBeNull();
-    const anonRead = await anon.from("birth_profiles").select("*");
-    expect(anonRead.error?.code === "42501" || anonRead.data?.length === 0).toBe(true);
+    // Table privileges are revoked from anon, so this must be a hard permission error.
+    for (const table of ["user_profiles", "user_preferences", "birth_profiles", "saved_charts", "subscriptions", "user_usage", "ai_conversations", "ai_messages"] as const) {
+      const anonRead = await anon.from(table).select("*");
+      expect(anonRead.error?.code, table).toBe(DENIED);
+    }
   });
 
   it("creates a user profile and preferences at sign-up, readable by the owner", async () => {
@@ -148,7 +154,7 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
       latitude: 0,
       longitude: 0,
     });
-    expect(forged.error).not.toBeNull();
+    expect(forged.error?.code).toBe(DENIED); // RLS WITH CHECK violation
     expect((await getBirthProfile(alice.db, aliceProfileId)).profile_name).toBe("Me");
   });
 
@@ -156,6 +162,46 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
     expect(await code(createBirthProfile(alice.db, { ...birth, latitude: 500 }))).toBe("validation");
     expect(await code(getBirthProfile(alice.db, "not-a-uuid"))).toBe("validation");
     expect(await code(getBirthProfile(alice.db, randomUUID()))).toBe("not_found");
+  });
+
+  it("enforces database constraints, the single-default index and set_default_birth_profile", async () => {
+    // Raw inserts bypass the app's Zod validation, so these reach the CHECK constraints.
+    const raw = (over: Record<string, unknown>) =>
+      alice.db.from("birth_profiles").insert({
+        profile_name: "raw",
+        birth_date: "2000-01-01",
+        birth_time: "00:00",
+        birth_timezone: "UTC",
+        birth_place: "x",
+        latitude: 0,
+        longitude: 0,
+        ...over,
+      });
+    expect((await raw({ latitude: 500 })).error?.code).toBe("23514");
+    expect((await raw({ birth_date: "1700-01-01" })).error?.code).toBe("23514");
+    expect((await raw({ birth_time: null, birth_time_accuracy: "exact" })).error?.code).toBe("23514");
+    expect((await raw({ relationship: "enemy" })).error?.code).toBe("23514");
+    expect((await raw({ is_default: true })).error?.code).toBe("23505"); // a default already exists
+
+    const profiles = await listBirthProfiles(alice.db);
+    const mum = profiles.find((p) => p.profile_name === "Mum")!;
+    const { error: setErr } = await alice.db.rpc("set_default_birth_profile", { p_profile_id: mum.id });
+    expect(setErr).toBeNull();
+    const after = await listBirthProfiles(alice.db);
+    expect(after.filter((p) => p.is_default).map((p) => p.id)).toEqual([mum.id]);
+    // Restore and confirm another user cannot use the function on Alice's profile.
+    expect((await alice.db.rpc("set_default_birth_profile", { p_profile_id: aliceProfileId })).error).toBeNull();
+    const bobTry = await bob.db.rpc("set_default_birth_profile", { p_profile_id: mum.id });
+    expect(bobTry.error?.code).toBe("P0002");
+    expect((await getBirthProfile(alice.db, aliceProfileId)).is_default).toBe(true);
+
+    // Deleting a birth profile detaches (not deletes) conversations that referenced it.
+    const temp = await createBirthProfile(alice.db, { ...birth, profileName: "Temp" });
+    const conv = await createConversation(alice.db, { title: "Temp chat", birthProfileId: temp.id });
+    await deleteBirthProfile(alice.db, temp.id);
+    const { conversation } = await getConversation(alice.db, conv.id);
+    expect(conversation.birth_profile_id).toBeNull();
+    expect(conversation.user_id).toBe(alice.id);
   });
 
   it("persists an engine-calculated chart, reuses it, and isolates it", async (ctx) => {
@@ -190,7 +236,7 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
       engine_version: "forged",
       calculated_at: new Date().toISOString(),
     });
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe(DENIED);
   });
 
   it("persists AI conversations with isolation and server-only assistant turns", async () => {
@@ -202,10 +248,12 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
 
     expect(await listConversations(bob.db)).toEqual([]);
     expect(await code(getConversation(bob.db, conv.id))).toBe("not_found");
-    expect(await code(addUserMessage(bob.db, conv.id, "hi"))).not.toBe("resolved");
-    expect(await code(addAssistantMessage(admin, bob.id, conv.id, "spoof"))).not.toBe("resolved");
+    // Composite FK (conversation_id, user_id): the conversation is not Bob's → FK violation.
+    expect(await code(addUserMessage(bob.db, conv.id, "hi"))).toBe("not_found");
+    expect(await code(addAssistantMessage(admin, bob.id, conv.id, "spoof"))).toBe("not_found");
     const forged = await alice.db.from("ai_messages").insert({ conversation_id: conv.id, role: "assistant", content: "forged" });
-    expect(forged.error).not.toBeNull();
+    expect(forged.error?.code).toBe(DENIED);
+    expect((await getConversation(alice.db, conv.id)).messages).toHaveLength(2);
   });
 
   it("users cannot grant themselves subscriptions; default plan is free", async () => {
@@ -216,7 +264,7 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
       billing_cycle: "yearly",
       starts_at: new Date().toISOString(),
     });
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe(DENIED);
     expect((await getEffectivePlan(alice.db)).planId).toBe("free");
   });
 
@@ -227,8 +275,9 @@ describe.skipIf(!enabled)("Supabase live integration", () => {
     expect(await getTodayUsage(alice.db, "live_test")).toBe(2);
     expect(await getTodayUsage(bob.db, "live_test")).toBe(0);
     const reset = await alice.db.from("user_usage").update({ usage_count: 0 }).eq("feature_name", "live_test");
-    expect(reset.error).not.toBeNull();
+    expect(reset.error?.code).toBe(DENIED);
     const rpc = await alice.db.rpc("increment_usage", { p_user_id: alice.id, p_feature: "live_test", p_amount: 1 });
-    expect(rpc.error).not.toBeNull();
+    expect(rpc.error?.code).toBe(DENIED);
+    expect(await getTodayUsage(alice.db, "live_test")).toBe(2);
   });
 });

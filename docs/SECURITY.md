@@ -13,7 +13,8 @@
   default Supabase grants revoked and narrowed per verb/column; `anon` has no table access;
   composite owner FKs; server-only writes for charts, assistant messages, subscriptions, usage;
   SECURITY DEFINER functions only in the unexposed `private` schema with `search_path = ''`.
-  Verified locally (PGlite); live verification pending.
+  Verified locally (PGlite) and live against Supabase (2026-12-11: 12 tests, exact denial codes;
+  anon gets 42501 on every table). Read-only catalog check: `supabase/verify/`.
 - Sessions: `@supabase/ssr` cookies refreshed in `proxy.ts` via `getClaims()`; `requireUser()`
   re-verifies on the server. Secret key read only in `src/lib/supabase/admin.ts` (server-only);
   config validation refuses a secret key in a public variable and vice versa.

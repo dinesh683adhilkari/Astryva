@@ -5,6 +5,8 @@ Project: **Astryva** · ref `ymelrgpmeavgxahztjvf` · https://ymelrgpmeavgxahztj
 | File | Purpose |
 |---|---|
 | `migrations/20261207120000_core_schema.sql` | Tables, constraints, indexes, triggers, functions, grants, RLS policies |
+| `verify/20261207120000_core_schema.verify.sql` | **Read-only** catalog check (tables, RLS, policy counts, indexes, FKs, constraints, functions, triggers, grants). Every row should be `ok = true`. |
+| `config.jsonc` | Supabase CLI config (local stack only; contains no secrets — `env(...)` references) |
 | `rollbacks/20261207120000_core_schema.down.sql` | **Destructive** rollback — deletes all data in these tables. Owner approval + backup required. Never applied automatically. |
 
 The migration is **additive**: it creates objects and drops nothing. If any of its tables
@@ -21,6 +23,28 @@ already exist it stops with an error rather than altering them.
 
 > If you apply this way, record it so the CLI does not re-apply it later:
 > `npx supabase migration repair --status applied 20261207120000` (after `supabase link`).
+
+## Verify the catalog (read-only)
+Run `verify/20261207120000_core_schema.verify.sql` in the SQL Editor. Failing checks sort to the
+top; all rows should show `ok = true`. The same script runs in CI against PGlite (and a test
+proves it flags disabled RLS, a dropped policy and widened grants).
+
+## Reconcile migration history after applying in the SQL Editor
+The SQL Editor does not record migrations, so the CLI would otherwise think
+`20261207120000` is pending. Mark it applied — this only writes a row to
+`supabase_migrations.schema_migrations`; it does **not** run the migration again:
+```bash
+# from the repository root (needs your Supabase login + database password)
+npx supabase login
+npx supabase link --project-ref ymelrgpmeavgxahztjvf
+npx supabase migration list                                   # expect: Local 20261207120000, Remote empty
+npx supabase migration repair --status applied 20261207120000
+npx supabase migration list                                   # expect: Local and Remote both 20261207120000
+```
+Do **not** run `supabase db push` before the repair: it would try to re-run the migration.
+It would stop at the first `CREATE TABLE` ("relation already exists"); every statement before
+that point is idempotent (`CREATE SCHEMA IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`, grants),
+so nothing would change — but it is avoidable noise.
 
 ## Apply — option B: Supabase CLI
 ```bash
