@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AuthHeading, FormSkeleton, OrDivider } from "@/components/auth/auth-heading";
+import { AuthHeading, FormSkeleton, OAuthSetupHint, OrDivider } from "@/components/auth/auth-heading";
 import { GoogleSignInForm, LoginForm } from "@/components/auth/auth-forms";
 import { Notice } from "@/components/auth/form-controls";
 import { safeNextPath } from "@/lib/auth/redirect";
@@ -46,11 +46,13 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchP
       {signedOut === "everywhere" && <Notice tone="info">You&apos;ve been signed out on every device.</Notice>}
       {rawNext && !error && !signedOut && <Notice tone="info">Please sign in to continue.</Notice>}
 
-      {providers.includes("google") && (
+      {providers.includes("google") ? (
         <>
           <GoogleSignInForm next={next} />
           <OrDivider />
         </>
+      ) : (
+        <OAuthSetupHint />
       )}
       <LoginForm next={next} />
       <p className="pt-3 text-center text-sm text-mist-400">

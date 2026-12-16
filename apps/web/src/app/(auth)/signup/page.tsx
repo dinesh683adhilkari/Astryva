@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AuthHeading, FormSkeleton, OrDivider } from "@/components/auth/auth-heading";
+import { AuthHeading, FormSkeleton, OAuthSetupHint, OrDivider } from "@/components/auth/auth-heading";
 import { GoogleSignInForm, SignupForm } from "@/components/auth/auth-forms";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getEnabledOAuthProviders } from "@/server/auth-providers";
@@ -28,11 +28,13 @@ async function SignupContent({ searchParams }: Pick<PageProps<"/signup">, "searc
   const providers = await getEnabledOAuthProviders();
   return (
     <div className="space-y-5">
-      {providers.includes("google") && (
+      {providers.includes("google") ? (
         <>
           <GoogleSignInForm next={next} />
           <OrDivider />
         </>
+      ) : (
+        <OAuthSetupHint />
       )}
       <SignupForm next={next} />
       <p className="pt-3 text-center text-sm text-mist-400">

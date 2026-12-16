@@ -118,6 +118,12 @@ describe("signUpAction", () => {
     expect(await redirectOf(actions.signUpAction(IDLE, form(valid)))).toBe("/verify-email?sent=1");
   });
 
+  it("goes straight to the app when Supabase signs the user in (confirmation disabled)", async () => {
+    auth.signUp.mockResolvedValue({ data: { user: { identities: [{}] }, session: { access_token: "x" } }, error: null });
+    expect(await redirectOf(actions.signUpAction(IDLE, form({ ...valid, next: "/charts/1" })))).toBe("/charts/1");
+    expect(await redirectOf(actions.signUpAction(IDLE, form({ ...valid, next: "//evil.com" })))).toBe("/settings/profile");
+  });
+
   it("maps weak passwords and rate limits", async () => {
     auth.signUp.mockResolvedValue({ data: {}, error: { code: "weak_password", status: 422 } });
     expect((await actions.signUpAction(IDLE, form(valid))).fieldErrors?.password).toMatch(/easy to guess/);

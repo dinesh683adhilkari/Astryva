@@ -34,3 +34,18 @@ export function OrDivider() {
     </div>
   );
 }
+
+/**
+ * Development only: marks where "Continue with Google" will appear once the provider is enabled
+ * in Supabase. Never rendered in production builds.
+ */
+export function OAuthSetupHint() {
+  if (process.env.NODE_ENV === "production") return null;
+  return (
+    <p className="rounded-xl border border-dashed border-lavender-300/40 px-4 py-3 text-xs leading-relaxed text-mist-400">
+      <span className="font-mono uppercase tracking-widest text-lavender-300">Dev note · </span>
+      &ldquo;Continue with Google&rdquo; appears here once Google is enabled in Supabase
+      (Authentication → Sign In / Providers → Google). This note is not shown in production.
+    </p>
+  );
+}

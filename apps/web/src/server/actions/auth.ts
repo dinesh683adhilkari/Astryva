@@ -53,7 +53,7 @@ export async function signUpAction(_prev: ActionState, fd: FormData): Promise<Ac
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrors(parsed.error), values };
 
   const db = await createClient();
-  const { error } = await db.auth.signUp({
+  const { data, error } = await db.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
@@ -77,6 +77,9 @@ export async function signUpAction(_prev: ActionState, fd: FormData): Promise<Ac
       return { status: "error", message: GENERIC_ERROR_MESSAGE, values };
     }
   }
+  // With "Confirm email" switched off in Supabase (development only), sign-up returns a session:
+  // the user is signed in, so go straight on instead of asking them to check their inbox.
+  if (!error && data?.session) redirect(safeNextPath(str(fd, "next")));
   // Existing confirmed e-mails come back without error and with no identities; Supabase sends
   // nothing new. The response is deliberately the same.
   redirect("/verify-email?sent=1");
