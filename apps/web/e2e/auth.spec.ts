@@ -211,9 +211,9 @@ test.describe("profile", () => {
     await signIn(page, u.email, u.password);
     await expectOnProfile(page);
     await expect(page.getByText(u.email)).toBeVisible();
-    // No editable e-mail field (the reset-link form carries the address in a hidden input).
-    await expect(page.locator("input[name=email]:not([type=hidden])")).toHaveCount(0);
-    console.log("hidden email inputs:", await page.locator("input[name=email]").evaluateAll((els) => els.map((e) => e.closest("form")?.outerHTML.slice(0, 200))));
+    // No editable e-mail field. Only visible inputs count: Next keeps recently visited routes
+    // (here /login) mounted but hidden for instant back-navigation.
+    await expect(page.locator("input[name=email]:visible")).toHaveCount(0);
 
     const username = `e2e_${Date.now().toString(36)}`;
     await page.getByLabel("Name").fill("Asha Test");
