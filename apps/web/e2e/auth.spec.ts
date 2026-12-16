@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { expectOnProfile, expireSessionCookie, newEmail, newPassword, signIn, Users } from "./support";
+import { alertIn, expectOnProfile, expireSessionCookie, newEmail, newPassword, signIn, signOut, Users } from "./support";
 
 const users = new Users();
 test.afterAll(async () => users.cleanup());
@@ -48,12 +48,12 @@ test.describe("sign-in", () => {
   test("invalid credentials show one generic error for both cases @mobile", async ({ page }) => {
     const u = await users.confirmed();
     await signIn(page, u.email, "definitely-wrong");
-    const alert = page.getByRole("alert");
+    const alert = alertIn(page);
     await expect(alert).toHaveText("That email and password combination is not correct.");
     await expect(page.getByLabel("Email")).toHaveValue(u.email);
 
     await signIn(page, newEmail(), "definitely-wrong");
-    await expect(page.getByRole("alert")).toHaveText("That email and password combination is not correct.");
+    await expect(alertIn(page)).toHaveText("That email and password combination is not correct.");
   });
 
   test("client input is validated on the server with field messages", async ({ page }) => {
@@ -74,8 +74,7 @@ test.describe("sign-in", () => {
     await expectOnProfile(tab);
     await tab.close();
 
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
-    await expect(page).toHaveURL(/\/login\?signed_out=1$/);
+    await signOut(page);
     await expect(page.getByText("You've signed out.")).toBeVisible();
     await page.goto("/settings/profile");
     await expect(page).toHaveURL(/\/login\?next=/);
@@ -128,7 +127,7 @@ test.describe("registration & verification", () => {
   test("unconfirmed users are told to confirm; the e-mailed link verifies once", async ({ page }) => {
     const u = await users.unconfirmed();
     await signIn(page, u.email, u.password);
-    await expect(page.getByRole("alert")).toContainText("confirm your email address");
+    await expect(alertIn(page)).toContainText("confirm your email address");
     await expect(page.getByRole("link", { name: "Send a new confirmation link" })).toBeVisible();
 
     await page.goto(`/auth/callback?token_hash=${u.tokenHash}&type=signup`);
@@ -136,10 +135,10 @@ test.describe("registration & verification", () => {
     await expect(page.getByText("Your email address is confirmed.")).toBeVisible();
     expect((await users.profile(u.id))?.email).toBe(u.email);
 
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await page.goto(`/auth/callback?token_hash=${u.tokenHash}&type=signup`);
     await expect(page).toHaveURL(/\/login\?error=link_expired$/);
-    await expect(page.getByRole("alert")).toContainText("expired or was already used");
+    await expect(alertIn(page)).toContainText("expired or was already used");
 
     await signIn(page, u.email, u.password);
     await expectOnProfile(page);
@@ -166,7 +165,7 @@ test.describe("password reset", () => {
     await page.goto("/forgot-password");
     await page.getByLabel("Email").fill(newEmail());
     await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "If an account exists" })).toBeVisible();
+    await expect(page.locator("main").getByRole("status").filter({ hasText: "If an account exists" })).toBeVisible();
   });
 
   test("reset page refuses visitors without a fresh recovery link", async ({ page }) => {
@@ -194,13 +193,13 @@ test.describe("password reset", () => {
     await expectOnProfile(page);
     await expect(page.getByText("Your password has been changed")).toBeVisible();
 
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await signIn(page, u.email, u.password);
-    await expect(page.getByRole("alert")).toHaveText("That email and password combination is not correct.");
+    await expect(alertIn(page)).toHaveText("That email and password combination is not correct.");
     await signIn(page, u.email, next);
     await expectOnProfile(page);
 
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await page.goto(`/auth/callback?token_hash=${hash}&type=recovery`);
     await expect(page).toHaveURL(/error=link_expired/);
   });
@@ -212,7 +211,9 @@ test.describe("profile", () => {
     await signIn(page, u.email, u.password);
     await expectOnProfile(page);
     await expect(page.getByText(u.email)).toBeVisible();
-    await expect(page.locator("input[name=email]")).toHaveCount(0);
+    // No editable e-mail field (the reset-link form carries the address in a hidden input).
+    await expect(page.locator("input[name=email]:not([type=hidden])")).toHaveCount(0);
+    console.log("hidden email inputs:", await page.locator("input[name=email]").evaluateAll((els) => els.map((e) => e.closest("form")?.outerHTML.slice(0, 200))));
 
     const username = `e2e_${Date.now().toString(36)}`;
     await page.getByLabel("Name").fill("Asha Test");
@@ -221,7 +222,7 @@ test.describe("profile", () => {
     await page.getByLabel("Time zone").selectOption({ index: 5 });
     await page.getByLabel("Gender").selectOption("prefer_not_to_say");
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+    await expect(page.locator("main").getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
 
     await page.reload();
     await expect(page.getByLabel("Name")).toHaveValue("Asha Test");
@@ -244,8 +245,8 @@ test.describe("profile", () => {
     await signIn(page, a.email, a.password);
     await page.getByLabel("Username").fill(taken);
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page.locator("main").getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
+    await signOut(page);
 
     await signIn(page, b.email, b.password);
     await page.getByLabel("Username").fill(taken);

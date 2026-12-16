@@ -19,6 +19,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // Browser extensions often add attributes to <html> before hydration. This silences
+      // attribute mismatches on this element only; children are still checked.
+      suppressHydrationWarning
       className={`${fraunces.variable} ${instrument.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">

@@ -61,6 +61,15 @@ export async function signIn(page: Page, email: string, password: string, path =
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+/** Alerts in the page content (Next.js also renders a hidden role=alert route announcer). */
+export const alertIn = (page: Page) => page.locator("main").getByRole("alert");
+
+/** Sign out of this device and wait until the redirect has landed (the session is gone). */
+export async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login\?signed_out=1$/);
+}
+
 export async function expectOnProfile(page: Page) {
   await expect(page).toHaveURL(/\/settings\/profile/);
   await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
