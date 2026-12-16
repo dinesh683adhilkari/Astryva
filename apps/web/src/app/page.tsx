@@ -76,16 +76,16 @@ export default function Home() {
               </p>
               <div className="mt-9 flex flex-wrap gap-4">
                 <Link
-                  href="#how-it-works"
+                  href="/signup"
                   className="rounded-full bg-gold-400 px-6 py-3 text-sm font-medium text-night-900 transition-colors hover:bg-gold-300"
                 >
-                  See how it works
+                  Create your account
                 </Link>
                 <Link
-                  href="#faq"
+                  href="#how-it-works"
                   className="rounded-full border border-white/15 px-6 py-3 text-sm text-ivory-50 transition-colors hover:border-white/40"
                 >
-                  Read the FAQ
+                  See how it works
                 </Link>
               </div>
             </div>

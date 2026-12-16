@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
+
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/server/auth";
 
 const NAV = [
   { href: "/#how-it-works", label: "How it works" },
@@ -29,14 +33,39 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <Link
-          href="/#how-it-works"
-          className="rounded-full border border-gold-400/60 px-4 py-1.5 text-sm text-gold-300 transition-colors hover:bg-gold-400 hover:text-night-900"
-        >
-          Explore
-        </Link>
+        <Suspense fallback={<div className="h-8 w-36" aria-hidden="true" />}>
+          <HeaderAccount />
+        </Suspense>
       </div>
     </header>
+  );
+}
+
+/** Signed-in state is verified on the server (getClaims), never read from client storage. */
+async function HeaderAccount() {
+  const user = await getCurrentUser(await createClient());
+  if (user) {
+    return (
+      <Link
+        href="/settings/profile"
+        className="rounded-full border border-gold-400/60 px-4 py-1.5 text-sm text-gold-300 transition-colors hover:bg-gold-400 hover:text-night-900"
+      >
+        Your account
+      </Link>
+    );
+  }
+  return (
+    <div className="flex items-center gap-4 sm:gap-5">
+      <Link href="/login" className="text-sm text-mist-400 transition-colors hover:text-ivory-50">
+        Sign in
+      </Link>
+      <Link
+        href="/signup"
+        className="rounded-full border border-gold-400/60 px-4 py-1.5 text-sm text-gold-300 transition-colors hover:bg-gold-400 hover:text-night-900"
+      >
+        Create account
+      </Link>
+    </div>
   );
 }
 

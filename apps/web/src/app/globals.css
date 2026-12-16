@@ -62,6 +62,25 @@
     radial-gradient(1px 1px at 92% 88%, rgb(244 240 232 / 0.3), transparent 60%);
 }
 
+/* Auth & account motion: short, purposeful, and disabled by prefers-reduced-motion below. */
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes auth-shake {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+@keyframes auth-turn {
+  to { transform: rotate(360deg); }
+}
+.auth-rise { animation: auth-rise 0.6s var(--ease-astral) both; }
+.auth-rise-late { animation: auth-rise 0.8s var(--ease-astral) 0.12s both; }
+.auth-shake { animation: auth-shake 0.28s ease-in-out 1; }
+.auth-orbit { animation: auth-turn 0.9s linear infinite; }
+.auth-wheel { animation: auth-turn 240s linear infinite; transform-origin: 50% 50%; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
