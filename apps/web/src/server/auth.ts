@@ -1,6 +1,5 @@
 import "server-only";
 
-import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -24,10 +23,6 @@ type Claims = z.infer<typeof Claims>;
  * the JWKS) and expiry. Never derive identity from getSession() or from client-supplied ids.
  */
 export async function getVerifiedClaims(db: Db): Promise<Claims | null> {
-  // getClaims() reads the clock (session expiry). With Cache Components, a clock read after
-  // cookies() is still an error during runtime prerendering; io() excludes what follows from
-  // every prerender and resolves immediately in real requests, actions and route handlers.
-  await io();
   const { data, error } = await db.auth.getClaims();
   if (error || !data?.claims) return null;
   const parsed = Claims.safeParse(data.claims);

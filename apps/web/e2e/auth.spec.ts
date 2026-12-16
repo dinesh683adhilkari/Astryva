@@ -216,7 +216,7 @@ test.describe("profile", () => {
     await expect(page.locator("input[name=email]:visible")).toHaveCount(0);
 
     const username = `e2e_${Date.now().toString(36)}`;
-    await page.getByLabel("Name").fill("Asha Test");
+    await page.getByLabel("Name", { exact: true }).fill("Asha Test");
     await page.getByLabel("Username").fill(username.toUpperCase());
     await page.getByLabel("Country").selectOption("NP");
     await page.getByLabel("Time zone").selectOption({ index: 5 });
@@ -225,7 +225,7 @@ test.describe("profile", () => {
     await expect(page.locator("main").getByRole("status").filter({ hasText: "Profile saved." })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByLabel("Name")).toHaveValue("Asha Test");
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Asha Test");
     await expect(page.getByLabel("Username")).toHaveValue(username);
     await expect(page.getByLabel("Country")).toHaveValue("NP");
     const row = await users.profile(u.id);
