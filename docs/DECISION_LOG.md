@@ -62,3 +62,12 @@ Supabase suite, which remains required before the milestone is considered verifi
 Per current Supabase guidance: `proxy.ts` refreshes sessions via `auth.getClaims()`; server code
 re-verifies with `getClaims()` in `requireUser()`; `getSession()` is never trusted server-side.
 Env names follow the new API keys: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`. **Accepted.**
+
+### D-011 · 2026-12-16 · Authentication design
+Server Actions + `@supabase/ssr` cookies; identity only from `getClaims()`. E-mail links land on
+`/auth/callback`, which accepts both `token_hash` (cross-device) and PKCE `code`. `/reset-password`
+requires a session created from an e-mailed link within 15 minutes (amr `otp`/`recovery`), so a
+password-login or stolen session cannot change the password; signed-in users change it through an
+e-mailed link too. Responses are enumeration-safe. `SITE_URL` is required in production for links.
+Default post-login page is `/settings/profile` until a dashboard exists. **Accepted.**
+

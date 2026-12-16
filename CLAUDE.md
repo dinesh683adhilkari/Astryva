@@ -17,7 +17,9 @@ the AI only explains calculated data. Read `PROJECT_STATUS.md` first in every se
 - Engine dev server: `cd services/astro && .venv/Scripts/python -m uvicorn astro_engine.api:app --port 8765`
 - Web: `cd apps/web && npm run typecheck && npm run lint && npm test && npm run build`
   (`npm test` includes the local PGlite migration/RLS suite, `npm run test:db`)
-- Live Supabase tests (opt-in, creates+deletes 2 throwaway users): `RUN_SUPABASE_LIVE_TESTS=1 npm run test:live`
+- Live Supabase tests (opt-in, creates+deletes throwaway users): `RUN_SUPABASE_LIVE_TESTS=1 npm run test:live`
+- E2E (Playwright, production build on :3123, live Supabase): `npm run build && npm run test:e2e`.
+  Supabase allows ~30 sign-ins / 5 min per IP — wait 5 min between live and E2E runs.
 
 ## Backend structure (apps/web)
 - `src/lib/env.ts` validated config · `src/lib/errors.ts` ServiceError + DB error mapping
@@ -29,6 +31,9 @@ the AI only explains calculated data. Read `PROJECT_STATUS.md` first in every se
   `src/server/auth.ts` (`requireUser`) — never trust `getSession()` or client-sent user ids.
 - `src/lib/validation` Zod schemas (no `.default()` in patch schemas — Zod 4 `.partial()` keeps defaults).
 - `src/server/services/*` business logic; UI components never query the database directly.
+- Auth: see `docs/AUTHENTICATION.md`. Every redirect target goes through `safeNextPath`; e-mailed
+  links use `getSiteUrl()` (`SITE_URL`); `/reset-password` is gated by `isRecentLinkSession`.
+  Server Action files (`'use server'`) may export only async functions.
 - `src/lib/db/types.ts` must match the migrations (regenerate with the CLI once linked).
 
 ## Non-negotiable rules

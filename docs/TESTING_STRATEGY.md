@@ -9,8 +9,15 @@
 | DB live | Vitest against Supabase (`RUN_SUPABASE_LIVE_TESTS=1 npm run test:live`) | **12 passing** (2026-12-11, engine running); denials asserted by exact error code |
 | Typecheck / lint | `next typegen && tsc`, ESLint | clean |
 | Build | `next build` | passes |
-| E2E | Playwright | from Phase 4 (registration → chart → AI → report → payment) |
-| Security | Cross-user RLS tests against a Supabase test project; webhook signature tests; rate-limit tests | from Phase 4/13 |
+| Auth unit | Vitest: `src/lib/auth/auth-core.test.ts`, `src/server/actions/actions.test.ts` (Supabase mocked) | open-redirect cases, schemas, reset gate, every Server Action, `/auth/callback` |
+| Auth live | Vitest: `src/test/integration/auth.live.test.ts` | registration + single-use verification, identical invalid-credential errors, recovery + old password rejected + other sessions ended, local/global sign-out, refresh, expired/tampered JWT, metadata privilege escalation, cross-user profiles |
+| E2E | Playwright (`e2e/`, `npm run build && npm run test:e2e`) against the production build on :3123, desktop + mobile Chromium | auth flows end to end; later: chart → AI → report → payment |
+| Security | Cross-user RLS tests against a Supabase test project; webhook signature tests; rate-limit tests | RLS + auth done; webhooks Phase 13 |
+
+**Live/E2E notes.** E-mail links are minted with the admin `generateLink` API, so tests never send
+e-mail (no bounces from `@example.com`). Every test user is deleted afterwards. Supabase limits
+sign-ins to ~30 per 5 minutes per IP: run the live suite and the E2E suite at least 5 minutes apart
+(or raise the limit on a dedicated test project).
 
 ## Engine reference policy
 Every calculation has (a) a rule test from its traditional definition and (b) where possible an

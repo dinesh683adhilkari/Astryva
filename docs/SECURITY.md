@@ -19,11 +19,18 @@
   re-verifies on the server. Secret key read only in `src/lib/supabase/admin.ts` (server-only);
   config validation refuses a secret key in a public variable and vice versa.
 
+- Authentication (Phase 3/4, see docs/AUTHENTICATION.md): server-verified sessions; open-redirect
+  sanitising (`safeNextPath`); e-mail links built from `SITE_URL`, never the Host header;
+  enumeration-safe sign-up / sign-in / reset / resend; password reset only from a fresh e-mailed-link
+  session (≤ 15 min) and it signs out other sessions; sign out everywhere revokes refresh tokens;
+  protected routes redirect in `proxy.ts` and pages/actions re-verify; profile updates use the
+  verified user id only.
+
 ## Planned (by phase)
-- Supabase Auth with SSR cookies (httpOnly, Secure, SameSite=Lax); `proxy.ts` for optimistic
-  redirects only — authorization re-checked in every Server Action / Route Handler.
-- RLS on every user table + automated cross-user access tests.
-- Rate limiting (per user + per IP) on AI, chart and auth endpoints.
+- Rate limiting (per user + per IP) on AI, chart and auth endpoints; CAPTCHA (Turnstile) on
+  sign-up/sign-in. Note: server-side auth calls reach Supabase from the server IP — verify Supabase's
+  per-IP limits before launch.
+- Optional TOTP MFA; data export and account deletion flows (promised in the landing FAQ).
 - Webhook/return verification for Khalti (lookup API) and eSewa (HMAC + status API); idempotent
   transaction records.
 - CSP, security headers, audit logs for admin actions, data export, account deletion.

@@ -4,8 +4,8 @@
 |---|---|---|
 | 1 | Research & architecture, docs | **Done** |
 | 2 | Repo init, design system, web scaffold | **Done** (light theme deferred) |
-| 3 | Marketing website | **In progress** — landing, FAQ, legal drafts done; sign-up CTAs wait for Phase 4 |
-| 4 | Supabase auth, profiles, RLS, migrations | **Data layer done & live-verified** (2026-12-11); migration-history repair pending (owner); auth UI pages next |
+| 3 | Marketing website | **In progress** — landing, FAQ, legal drafts, sign-up/sign-in CTAs done |
+| 4 | Supabase auth, profiles, RLS, migrations | **Done** — data layer (2026-12-11) and authentication + profile settings (2026-12-16; owner's "Phase 3"); migration-history repair pending (owner) |
 | 5 | Onboarding, birth profiles, place search, tz resolution | |
 | 6 | Calculation service | **Core done** (chart, vargas, dasha, panchang, transits); external cross-validation pending |
 | 7 | Chart visualisation (North/South Indian, tables, dasha timeline) | |
